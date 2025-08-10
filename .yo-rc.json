@@ -1,0 +1,18 @@
+{
+  "@microsoft/generator-sharepoint": {
+    "plusBeta": false,
+    "isCreatingSolution": true,
+    "nodeVersion": "22.17.0",
+    "sdksVersions": {},
+    "version": "1.21.1",
+    "libraryName": "jquery-list-roster",
+    "libraryId": "02c834cc-5697-4f1f-b81e-129429531fb7",
+    "environment": "spo",
+    "packageManager": "npm",
+    "solutionName": "jquery-list-roster",
+    "solutionShortDescription": "jquery-list-roster description",
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "componentType": "webpart"
+  }
+}

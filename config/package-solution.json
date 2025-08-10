@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "OJT roster",
+    "id": "02c834cc-5697-4f1f-b81e-129429531fb7",
+    "version": "1.0.0.1",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "developer": {
+      "name": "",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.21.1"
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "OJT Roster"
+      },
+      "longDescription": {
+        "default": "On the Job Training Roster for Lumber Yards"
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "OJT Roster",
+        "description": "On the Job Training Roster for Lumber Yards",
+        "id": "b369f674-0f40-4d54-bc49-2e07fc118b21",
+        "version": "1.0.0.1"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/jquery-list-roster.sppkg"
+  }
+}
