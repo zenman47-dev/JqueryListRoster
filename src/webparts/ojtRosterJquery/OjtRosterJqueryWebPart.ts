@@ -68,6 +68,10 @@ $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitl
    console.log("LocationDropdown:", data ); 
 },"json");
 
+// For Dropdown - Location
+$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('CertRostersAssignedSkills')/items?$top=5000", function( data ) {
+   console.log("CertAssignedList:", data ); 
+},"json");
 
  
 // Get Employees, Skills and Assigned Skills
@@ -75,7 +79,7 @@ $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitl
    const EmployeeData = data.value;
 $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillList')/items?$Filter=SkillCatagory/Title eq 'Skill' & $OrderBy Title asc", function( data4 ) {
 const SkillsData = data4.value;    
- $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('EmpAssignedSkills')/items?$select=EmployeeName/Title,Skill/Title,EffectiveDate,ProficiencyLvlId&Filter=EmployeeName/Title eq emp.Title and skill/Titla eq aSkill.Title &$expand=EmployeeName,Skill&$top=5000", function( data7 ) {   
+ $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('CertRostersAssignedSkills')/items?$top=5000", function( data7 ) {   
 const AssSkills = data7.value; 
 
 
@@ -110,26 +114,29 @@ const AssSkills = data7.value;
    $.each(SkillsData, function(index,aSkill){ //Skills Loop start
     
     // Find matching record in AssSkills
-    const assigned = AssSkills.find(function(as: { EmployeeName: { Title: string; }; Skill: { Title: string; }; }) {
-     return as.EmployeeName?.Title?.trim().toLowerCase() === emp.Title?.trim().toLowerCase() &&
-         as.Skill?.Title?.trim().toLowerCase() === aSkill.Title?.trim().toLowerCase();
-    });
-    
-    if (assigned && assigned.EffectiveDate) {
+   const assigned = AssSkills.find((as: { Title: string; field_1: string; }) =>
+  as.Title?.trim().toLowerCase() === emp.Title?.trim().toLowerCase() &&
+  as.field_1?.trim().toLowerCase() === aSkill.Title?.trim().toLowerCase()
+);
+    if (assigned && assigned.field_3) {
       const key = aSkill.Title?.trim().toLowerCase();
       countsBySkillTitle[key] = (countsBySkillTitle[key] || 0) + 1;
-       const dateObj = new Date(assigned.EffectiveDate);
+       const dateObj = new Date(assigned.field_3);
        const formattedDate = `${("0" + (dateObj.getMonth() + 1)).slice(-2)}/` +
                       `${("0" + dateObj.getDate()).slice(-2)}/` +
                                   `${dateObj.getFullYear().toString().slice(-2)}`;
     const oneYearAgo = new Date();
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
 
-    if (dateObj < oneYearAgo) {
+    if (assigned.field_2 === "Suspended") {
+    bodyrow += "<td style='text-align:center' class='table-secondary'> Suspended </td>";
+    } else if (dateObj < oneYearAgo) {
     bodyrow += "<td style='text-align:center' class='table-warning'>" + formattedDate + "</td>";
-    } else if (assigned.ProficiencyLvlId === 3) {
+    } else if (assigned.field_2 === "In Training") {
+    bodyrow += "<td style='text-align:center' class='table-info' nowrap> In Training </td>";
+    }else if (assigned.field_2 === "2") {
     bodyrow += "<td style='text-align:center' class='table-success'>" + formattedDate + "</td>";
-    } else if (assigned.ProficiencyLvlId === 4) {
+    } else if (assigned.field_2 === "3") {
     bodyrow += "<td style='text-align:center' class='table-danger'>" + formattedDate + "</td>";
     } else {
     bodyrow += "<td style='text-align:center'>" + formattedDate + "</td>";
@@ -237,7 +244,7 @@ $(document).on('click', '.employee-link', function (e) {
 
       // Now fetch Assigned Skills for the employee
       $.get(
-        `https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('EmpAssignedSkills')/items?$select=EmployeeName/Title,Skill/Title,EffectiveDate,ProficiencyLvlId&$expand=EmployeeName,Skill&$filter=EmployeeName/Title eq '${empId}'`,
+        `https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('CertRostersAssignedSkills')/items?$filter=Title eq '${empId}'`,
         function (data7) {
           const AsSkills = data7.value;
 
@@ -251,21 +258,22 @@ $(document).on('click', '.employee-link', function (e) {
 
           let tableRows = '';
 
-         $.each(AsSkills, function (index, empSkill) {
-  // Lookup the skill's full record from SkillsData to get the description
-  const skillTitle = empSkill.Skill?.Title || '—';
-  const skillObj = SkillsData.find((s: { Title: string; }) => s.Title === skillTitle);
+$.each(AsSkills, function (index, empSkill) {
+  // Assuming Skill is a lookup object with Title
+  const skillTitle = empSkill.field_1 || '—'; 
+
+  const skillObj = SkillsData.find((s: { Title: any; }) => s.Title === skillTitle);
   const skillDesc = skillObj?.Description || '—';
 
-  const effDate = empSkill.EffectiveDate
-    ? new Date(empSkill.EffectiveDate).toLocaleDateString()
+  const effDate = empSkill.field_3
+    ? new Date(empSkill.field_3).toLocaleDateString()
     : '—';
 
-  const profLevel = empSkill.ProficiencyLvlId - 1 || '—';
+  const profLevel = empSkill.field_2 || '—';
 
   tableRows += `
     <tr>
-      <td><strong>${skillTitle}</strong><br><small>${skillDesc}</small></td>
+      <td>${skillDesc}</td>
       <td>${effDate}</td>
       <td>${profLevel}</td>
     </tr>
