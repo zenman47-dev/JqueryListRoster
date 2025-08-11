@@ -75,7 +75,7 @@ $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitl
 
  
 // Get Employees, Skills and Assigned Skills
-$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('AllEmployeeList')/items?$Filter=field_13 eq 'LUMBER' and field_9 eq '" + valueToSend + "'&$orderby=field_3 asc&$select=Title,EmpName,field_6,field_9,field_23,IsSupervisor", function( data ) { 
+$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('AllEmployeeList')/items?$Filter=(field_13 eq 'LUMBER' or field_13 eq 'WINDOW') and field_9 eq '" + valueToSend + "'&$orderby=field_3 asc&$select=Title,EmpName,field_6,field_9,field_23,IsSupervisor", function( data ) { 
    const EmployeeData = data.value;
 $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillList')/items?$Filter=SkillCatagory/Title eq 'Skill' & $OrderBy Title asc", function( data4 ) {
 const SkillsData = data4.value;    
@@ -262,7 +262,7 @@ $.each(AsSkills, function (index, empSkill) {
   // Assuming Skill is a lookup object with Title
   const skillTitle = empSkill.field_1 || '—'; 
 
-  const skillObj = SkillsData.find((s: { Title: any; }) => s.Title === skillTitle);
+  const skillObj = SkillsData.find((s: { Title: string; }) => s.Title === skillTitle);
   const skillDesc = skillObj?.Description || '—';
 
   const effDate = empSkill.field_3
@@ -416,7 +416,7 @@ $.each(AsSkills, function (index, empSkill) {
  <!--- Modal End --->     
       </tbody>
     </table>
-    
+   
 
     </div>
  </div>
