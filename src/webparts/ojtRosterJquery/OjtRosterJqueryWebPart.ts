@@ -153,10 +153,12 @@ bodyrow += "</tr>";
 $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('BudgetedActual')/items?Filter=Location/Title eq '" + valueToSend + "' &$Select=BudgetedActual,TrainingGoal,Skill/Title,Location/Title&$Expand=Skill,Location&$top=5000", function( data20 ) {
 const BgtAct = data20.value;   
  const ColumnSpan = 3 + SkillsData.length
- const ColumnSpan2 = 2 + SkillsData.length
+// const ColumnSpan2 = 2 + SkillsData.length
 bodyrow  += "<tr class='table-primary'>";
 bodyrow  += "<th colspan="+ColumnSpan+"> Allocations </th>";
 bodyrow  += "<tr>";
+
+let rowSum = 0; 
 
 bodyrow  += "<tr>";
 bodyrow  += "<td> Proficiency Lvl 1 </td>";
@@ -164,7 +166,9 @@ bodyrow  += "<td colspan=2> <strong>Budgeted Actual</strong> </td>";
 $.each(SkillsData, function(index,skills2){
   $.each(BgtAct, function(index,Budget) {
    if(Budget.Skill.Title === skills2.Title && Budget.Location.Title === valueToSend)  {
-  bodyrow  += "<td style='text-align: center;'>" + Budget.BudgetedActual +"</td>";
+ const val = parseFloat(Budget.BudgetedActual) || 0;
+      rowSum += val;
+      bodyrow += "<td style='text-align: center;'>" + val + "</td>";
    }
   });
 });
@@ -183,7 +187,8 @@ bodyrow  += "</tr>";
 
 bodyrow  += "<tr>";
 bodyrow  += "<td class='table-danger'> Proficiency Lvl 3 </td>";
-bodyrow  += "<td colspan="+ColumnSpan2+"></td>";
+bodyrow  += "<td colspan='10'></td>";
+bodyrow  += "<td colspan='5' style='text-align:right;padding-right:10px;'>Budgeted Actual Total: " + rowSum + " </td>";
 bodyrow  += "</tr>";
 
 // bodyrow  += "<tr>";
@@ -239,7 +244,7 @@ $(document).on('click', '.employee-link', function (e) {
 
       // Set Modal Header (name + title)
       $('#employeeModal .modal-title').html(
-        `<strong><span class="fs-5">${emp.EmpName}</span></strong><br><span style="margin-top:-5px;">${emp.field_6}</span>`
+        `<strong><span class="fs-5">${emp.EmpName}</span></strong> (${empId})<br><span style="margin-top:-5px;">${emp.field_6}</span>`
       );
 
       // Now fetch Assigned Skills for the employee
@@ -273,7 +278,10 @@ $.each(AsSkills, function (index, empSkill) {
 
   tableRows += `
     <tr>
-      <td>${skillDesc}</td>
+      <td>
+      <strong>${skillDesc}</strong><br>
+      <small>${skillTitle} </small>
+      </td>
       <td>${effDate}</td>
       <td>${profLevel}</td>
     </tr>
