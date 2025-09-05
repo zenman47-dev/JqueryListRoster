@@ -43,6 +43,16 @@ export default class OjtRosterJqueryWebPart extends BaseClientSideWebPart<IOjtRo
   public render(): void {
  const countsBySkillTitle: { [skillTitle: string]: number } = {}; // ✅ GLOBAL SCOPE for this render
 
+ 
+
+
+ // Define interface for Assigned Skills JSON
+  interface IAssignedSkill {
+  Code?: string;        // Skill code/title
+  Proficiency?: string; // "In Training", "2", "3", etc.
+  AssessedOn?: string;  // Date string
+  AssessedBy?: string;  // Person who assessed
+}
 
   SPComponentLoader.loadCss('https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css');
   SPComponentLoader.loadCss('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css');
@@ -68,31 +78,23 @@ $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitl
    console.log("LocationDropdown:", data ); 
 },"json");
 
-// For Dropdown - Location
-$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('CertRostersAssignedSkills')/items?$top=5000", function( data ) {
-   console.log("CertAssignedList:", data ); 
-},"json");
 
- 
 // Get Employees, Skills and Assigned Skills
-$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('AllEmployeeList')/items?$Filter=(field_13 eq 'LUMBER' or field_13 eq 'WINDOW') and field_9 eq '" + valueToSend + "'&$orderby=field_3 asc&$select=Title,EmpName,field_6,field_9,field_23,IsSupervisor", function( data ) { 
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$top=5000&$filter=substringof('lumber', Department) and substringof('" + valueToSend + "', Department)&$orderby=Last_x0020_name asc", function( data ) { 
    const EmployeeData = data.value;
 $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillList')/items?$Filter=SkillCatagory/Title eq 'Skill' & $OrderBy Title asc", function( data4 ) {
-const SkillsData = data4.value;    
- $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('CertRostersAssignedSkills')/items?$top=5000", function( data7 ) {   
-const AssSkills = data7.value; 
+const SkillsData = data4.value;  
 
 
 
  let bodyrow = "";
  console.log( "Skills Data:", SkillsData ) 
  console.log( "Employee Data:", EmployeeData )
- console.log( "Assigned.skills:", AssSkills)
 
  $.each(EmployeeData, function(index, emp) {   //Emp Loop Start
 
   bodyrow += "<tr>";
-    const dateObj = new Date(emp.field_23);
+    const dateObj = new Date(emp.Hire_x0020_date);
      const formattedDate = `${("0" + (dateObj.getMonth() + 1)).slice(-2)}/` +
                       `${("0" + dateObj.getDate()).slice(-2)}/` +
                                   `${dateObj.getFullYear().toString().slice(-2)}`;
@@ -100,55 +102,94 @@ const AssSkills = data7.value;
   bodyrow += `<td nowrap>
   <a href="#" 
      class="employee-link link-underline link-underline-opacity-50 text-reset" 
-     data-empid="${emp.Title}" 
-     data-empname="${emp.EmpName}" 
-     data-title="${emp.field_6}" 
+     data-empid="${emp.Employee_x0020_Number}" 
+     data-empname="${emp.Name}" 
+     data-title="${emp.title0}" 
      data-bs-toggle="modal" 
      data-bs-target="#employeeModal">
-    ${emp.EmpName}
+    ${emp.Name}
   </a>
 </td>`;
-  bodyrow += "<td nowrap>" + emp.field_6.slice(0, -3) + "</td>";
+  bodyrow += "<td nowrap>" + emp.title0 + "</td>";
   bodyrow += "<td nowrap style='text-align:center;'>" + formattedDate +"</td>";
   
-   $.each(SkillsData, function(index,aSkill){ //Skills Loop start
-    
-    // Find matching record in AssSkills
-   const assigned = AssSkills.find((as: { Title: string; field_1: string; }) =>
-  as.Title?.trim().toLowerCase() === emp.Title?.trim().toLowerCase() &&
-  as.field_1?.trim().toLowerCase() === aSkill.Title?.trim().toLowerCase()
-);
-    if (assigned && assigned.field_3) {
-      const key = aSkill.Title?.trim().toLowerCase();
-      countsBySkillTitle[key] = (countsBySkillTitle[key] || 0) + 1;
-       const dateObj = new Date(assigned.field_3);
-       const formattedDate = `${("0" + (dateObj.getMonth() + 1)).slice(-2)}/` +
-                      `${("0" + dateObj.getDate()).slice(-2)}/` +
-                                  `${dateObj.getFullYear().toString().slice(-2)}`;
-    const oneYearAgo = new Date();
-    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+  $.each(SkillsData, function(index, aSkill) { // Skills Loop start
 
-    if (assigned.field_2 === "Suspended") {
-    bodyrow += "<td style='text-align:center' class='table-secondary'> Suspended </td>";
-    } else if (dateObj < oneYearAgo) {
-    bodyrow += "<td style='text-align:center' class='table-warning'>" + formattedDate + "</td>";
-    } else if (assigned.field_2 === "In Training") {
-    bodyrow += "<td style='text-align:center' class='table-info' nowrap> In Training </td>";
-    }else if (assigned.field_2 === "2") {
-    bodyrow += "<td style='text-align:center' class='table-success'>" + formattedDate + "</td>";
-    } else if (assigned.field_2 === "3") {
-    bodyrow += "<td style='text-align:center' class='table-danger'>" + formattedDate + "</td>";
-    } else {
-    bodyrow += "<td style='text-align:center'>" + formattedDate + "</td>";
-   }
-    } else {
-      bodyrow += "<td></td>";
+//  console.log("EmployeeData for", emp.Employee_x0020_Number, emp.Skills);
+
+
+  // Find if employee has this skill by Code
+let skills = [];
+
+if (emp.Skills) {
+  try {
+    let parsed =  JSON.parse(emp.Skills);
+    if (!Array.isArray(parsed)) {
+    parsed = [parsed];
     }
-  }); //Skills Loop End
+    skills = Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    console.warn("Failed to parse Skills JSON:", emp.Skills, e);
+    skills = [];
+  }
+}
+ // Find matching skill by Code
+ 
+const assigned = skills.filter(skill =>
+    skill.Code?.toString().trim().toLowerCase() === aSkill.Title?.toString().trim().toLowerCase()
+)[0];
+
+
+  if (assigned) {
+  const key = aSkill.Title?.trim().toLowerCase();
+  countsBySkillTitle[key] = (countsBySkillTitle[key] || 0) + 1;
+
+  const CertDate = new Date(assigned.AssessedOn);
+  const correctedDate = new Date(CertDate.getTime() + CertDate.getTimezoneOffset() * 60000);
+  const formattedDate = `${("0" + (correctedDate.getMonth() + 1)).slice(-2)}/` +
+                        `${("0" + correctedDate.getDate()).slice(-2)}/` +
+                        `${correctedDate.getFullYear().toString().slice(-2)}`;
+
+  const oneYearAgo = new Date();
+  oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+
+  const prof = assigned.Proficiency.toString().trim();
+
+  let cssClass = "";
+  let cellText = formattedDate;
+
+  if (prof === "In Training") {
+    cssClass = "table-info";
+    cellText = "In Training";
+  } else if (prof === "Suspended") {
+    cssClass = "table-secondary";
+    cellText = "Suspended";
+  } else if (CertDate < oneYearAgo) {
+    cssClass = "table-warning";
+  } else if (prof === "2") {
+    cssClass = "table-success";
+  } else if (prof === "3") {
+    cssClass = "table-danger";
+  }
+
+  // 🔑 Add placeholder <td> with dataset for later link injection
+  bodyrow += `<td class="${cssClass}" 
+                  style="text-align:center; white-space:nowrap;" 
+                  data-empid="${emp.Employee_x0020_Number}" 
+                  data-skillcode="${assigned.Code}">
+                ${cellText}
+              </td>`;
+} else {
+  bodyrow += "<td></td>";
+}
+
+
+}); // Skills Loop End
+
  }); //Emp Loop End
 bodyrow += "</tr>";
 
-
+// console.log("Raw data:", data);
 
 $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('BudgetedActual')/items?Filter=Location/Title eq '" + valueToSend + "' &$Select=BudgetedActual,TrainingGoal,Skill/Title,Location/Title&$Expand=Skill,Location&$top=5000", function( data20 ) {
 const BgtAct = data20.value;   
@@ -199,9 +240,9 @@ bodyrow  += "<tr>";
 bodyrow  += "<td class='table-warning'> Certification Expired </td>";
 bodyrow  += "<td colspan=2> <strong>Total</strong> </td>";
 $.each(SkillsData, function(index, aSkill) {
-  const key = aSkill.Title;
-  const count = countsBySkillTitle[key] || 0;
-  bodyrow += "<td style='text-align:center'>" + count + "</td>";
+    const key = aSkill.Title?.trim().toLowerCase();
+    const count = countsBySkillTitle[key] || 0;
+    bodyrow += `<td style='text-align:center'>${count}</td>`;
 });
 bodyrow  += "</tr>";
 
@@ -211,7 +252,7 @@ bodyrow  += "<td colspan=2> <strong>Varience</strong> </td>";
 $.each(SkillsData, function(index, aSkill) {
    $.each(BgtAct, function(index,Goal) {
   if(Goal.Skill.Title === aSkill.Title && Goal.Location.Title === valueToSend)  {
-  const key = aSkill.Title;
+  const key = aSkill.Title?.trim().toLowerCase();
   const count = countsBySkillTitle[key] || 0;
   const Varance = Math.abs(count - Goal.TrainingGoal)
   if(Varance > 0) {
@@ -225,68 +266,96 @@ $.each(SkillsData, function(index, aSkill) {
 });
 bodyrow  += "</tr>";
 
+
+
 // Modal Render Start
-$(document).on('click', '.employee-link', function (e) {
+$(document).on("click", ".employee-link", function (e) {
   e.preventDefault();
 
-  const empId = $(this).data('empid'); // Employee Title (unique key)
+  const empId = $(this).data("empid"); // Employee Number (unique key)
 
   // Show initial loading for Modal
-  $('#employeeModalBody').html('<p>Loading employee details...</p>');
-
-  // Modal instance is triggered via data-bs-toggle, so no need to call show()
+  $("#employeeModalBody").html("<p>Loading employee details...</p>");
 
   // Fetch full employee record
   $.get(
-    `https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('AllEmployeeList')/items?$filter=Title eq '${empId}'`,
+    `https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$filter=Employee_x0020_Number eq '${empId}'`,
     function (data) {
       const emp = data.value[0];
 
       // Set Modal Header (name + title)
-      $('#employeeModal .modal-title').html(
-        `<strong><span class="fs-5">${emp.EmpName}</span></strong> (${empId})<br><span style="margin-top:-5px;">${emp.field_6}</span>`
+      $("#employeeModal .modal-title").html(
+        `<strong><span class="fs-5">${emp.Name}</span></strong> (${empId})<br>
+        <span style="margin-top:-5px;">${emp.location.slice(0, -4)}</span><br>
+        <span style="margin-top:-5px;">${emp.title0}</span>`
       );
 
-      // Now fetch Assigned Skills for the employee
+      // Parse Assigned Skills JSON (handles object or array)
+      let AsSkills: IAssignedSkill[] = [];
+      try {
+        const parsed = emp.Skills ? JSON.parse(emp.Skills) : [];
+        if (Array.isArray(parsed)) {
+          AsSkills = parsed as IAssignedSkill[];
+        } else if (parsed && typeof parsed === "object") {
+          AsSkills = [parsed as IAssignedSkill];
+        }
+      } catch (err) {
+        console.error("Error parsing Skills JSON for", empId, err);
+        AsSkills = [];
+      }
+
+      // Fetch Skills catalog to cross-reference
       $.get(
-        `https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('CertRostersAssignedSkills')/items?$filter=Title eq '${empId}'`,
-        function (data7) {
-          const AsSkills = data7.value;
+        "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillList')/items?$orderby=Title asc",
+        function (data4) {
+          const SkillsData = data4.value;
 
-          $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillList')/items?$OrderBy Title asc", function( data4 ) {
-          const SkillsData = data4.value;    
+          // Only keep skills that exist in SkillList
+          const filteredSkills = AsSkills.filter((empSkill: IAssignedSkill) =>
+            SkillsData.some(
+              (s: { Title: string }) =>
+                s.Title?.trim().toLowerCase() === empSkill.Code?.trim().toLowerCase()
+            )
+          );
 
-          if (AsSkills.length === 0) {
-            $('#employeeModalBody').html('<p>No skills found for this employee.</p>');
+          if (filteredSkills.length === 0) {
+            $("#employeeModalBody").html("<p>No skills found for this employee.</p>");
             return;
           }
 
-          let tableRows = '';
+          let tableRows = "";
 
-$.each(AsSkills, function (index, empSkill) {
-  // Assuming Skill is a lookup object with Title
-  const skillTitle = empSkill.field_1 || '—'; 
+          $.each(filteredSkills, function (_index, empSkill: IAssignedSkill) {
+            const skillObj = SkillsData.find(
+              (s: { Title: string }) =>
+                s.Title?.trim().toLowerCase() === empSkill.Code?.trim().toLowerCase()
+            );
 
-  const skillObj = SkillsData.find((s: { Title: string; }) => s.Title === skillTitle);
-  const skillDesc = skillObj?.Description || '—';
+            const skillTitle = empSkill.Code || "—";
+            const skillDesc = skillObj?.Description || skillTitle;
 
-  const effDate = empSkill.field_3
-    ? new Date(empSkill.field_3).toLocaleDateString()
-    : '—';
+           const effDate = empSkill.AssessedOn
+           ? new Date(new Date(empSkill.AssessedOn).getTime() + new Date().getTimezoneOffset() * 60000)
+           .toLocaleDateString()
+           : "—";
 
-  const profLevel = empSkill.field_2 || '—';
 
-  tableRows += `
-    <tr>
-      <td>
-      <strong>${skillDesc}</strong><br>
-      <small>${skillTitle} </small>
-      </td>
-      <td>${effDate}</td>
-      <td>${profLevel}</td>
-    </tr>
-  `;
-});
+
+            const profLevel = empSkill.Proficiency || "—";
+            const assessedBy = empSkill.AssessedBy || "—";
+
+            tableRows += `
+              <tr>
+                <td>
+                  <strong>${skillDesc}</strong><br>
+                  <small>${skillTitle}</small>
+                </td>
+                <td>${effDate}</td>
+                <td style="text-align:center;">${profLevel}</td>
+                <td>${assessedBy}</td>
+              </tr>
+            `;
+          });
 
           const modalBody = `
             <table class="table table-bordered table-sm mt-3">
@@ -294,7 +363,8 @@ $.each(AsSkills, function (index, empSkill) {
                 <tr>
                   <th>Certification</th>
                   <th>Date Acquired</th>
-                  <th>Proficiency Level</th>
+                  <th style="text-align:center;">Proficiency Level</th>
+                  <th>Assessed By</th>
                 </tr>
               </thead>
               <tbody>
@@ -303,25 +373,54 @@ $.each(AsSkills, function (index, empSkill) {
             </table>
           `;
 
-          $('#employeeModalBody').html(modalBody);
-         },
-        'json'
-      ); 
+          $("#employeeModalBody").html(modalBody);
         },
-        'json'
+        "json"
       );
     },
-    'json'
+    "json"
   );
 });
 // Modal Render End
 
+function attachPdfLinks(): void {
+  const siteUrl = "https://parrco.sharepoint.com/sites/Training-PerformanceEvolution";
+  const folderPath = "/sites/Training-PerformanceEvolution/Shared Documents/OJT Certification Rosters/Certifications";
+  const siteUrl2 = "https://parrco.sharepoint.com";
+
+  $("#data-table td[data-empid][data-skillcode]").each(function () {
+    const $td = $(this);
+    const empId = $td.data("empid");
+    const skillCode = $td.data("skillcode");
+    const fileName = `${empId}_${skillCode}.pdf`;
+
+    const checkUrl = `${siteUrl}/_api/web/GetFileByServerRelativeUrl('${folderPath}/${fileName}')`;
+
+    $.ajax({
+      url: checkUrl,
+      method: "GET",
+      headers: { "Accept": "application/json;odata=nometadata" },
+      success: function () {
+        const fileUrl = `${siteUrl2}${folderPath}/${fileName}`;
+        const cellText = $td.text();
+        $td.html(`<a href="${fileUrl}" target="_blank" class="link-underline link-underline-opacity-50 text-reset" >${cellText}</a>`);
+      },
+      error: function () {
+        // file not found → do nothing
+      }
+    });
+  });
+}
+
   $("#data-table tbody").html(bodyrow);
+  attachPdfLinks();
  
 },"json");   
+
 },"json");
 },"json");
-},"json");
+
+
 
 
 
@@ -351,14 +450,8 @@ $.each(AsSkills, function (index, empSkill) {
 } else {
   headercol += `<th style='text-align:center;'>${skill.Description}</th>`;
 }
-
-
-    console.log("DocLinks", DocLinks);
   }
 });
-
-
-   console.log( SkillsData ); 
 
    headercol += "</tr>";
    $("#data-table thead").html(headercol);
