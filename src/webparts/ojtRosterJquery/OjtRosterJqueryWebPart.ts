@@ -44,6 +44,8 @@ export default class OjtRosterJqueryWebPart extends BaseClientSideWebPart<IOjtRo
  const countsBySkillTitle: { [skillTitle: string]: number } = {}; // ✅ GLOBAL SCOPE for this render
  const normalize = (s: string | number | null | undefined): string =>
   String(s ?? '').replace(/^0+/, '').trim().toLowerCase();
+const showTableLoading = (): void => { $("#table-loading").removeClass("d-none"); };
+const hideTableLoading = (): void => { $("#table-loading").addClass("d-none"); };
 
 
  // Define interface for Assigned Skills JSON
@@ -101,7 +103,7 @@ $.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_Budg
    console.log("BudgetedActual-Bridge:", data.value ); 
 },"json");
 
-
+showTableLoading();
 // Get Employees, Skills and Assigned Skills
 $.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$top=5000&$filter=substringof('lumber', Department) and substringof('" + valueToSend + "', Department)&$orderby=Last_x0020_name asc", function( data ) { 
    const EmployeeData = data.value;
@@ -342,7 +344,7 @@ bodyrow  += "</tr>";
 
 
 // Modal Render Start
-$(document).on("click", ".employee-link", function (e) {
+$(document).on("click", ".employee-link", function (e: JQuery.ClickEvent): void {
   e.preventDefault();
 
   const empId = $(this).data("empid"); // Employee Number (unique key)
@@ -484,11 +486,13 @@ function attachPdfLinks(): void {
 
   $("#data-table tbody").html(bodyrow);
   attachPdfLinks();
+ // ✅ hide when table is ready
+  hideTableLoading();
  
-},"json");   
+},"json").fail(hideTableLoading);   
 
-},"json");
-},"json");
+},"json").fail(hideTableLoading);
+},"json").fail(hideTableLoading);
 
 
 
@@ -611,6 +615,16 @@ $.get(
       </tbody>
     </table>
    
+     <div id="table-loading"
+       class="position-absolute top-0 start-0 w-100 h-100 d-none d-flex align-items-center justify-content-center"
+       style="z-index:10; background: rgba(255,255,255,.85);">
+    <div class="text-center">
+      <div class="spinner-border" role="status" aria-label="Loading roster"></div>
+      <div class="mt-2 fw-semibold">Loading roster…</div>
+    </div>
+  </div>
+</div>
+
 
     </div>
  </div>
