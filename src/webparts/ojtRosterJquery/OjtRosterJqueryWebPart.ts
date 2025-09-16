@@ -42,8 +42,8 @@ export default class OjtRosterJqueryWebPart extends BaseClientSideWebPart<IOjtRo
 
   public render(): void {
  const countsBySkillTitle: { [skillTitle: string]: number } = {}; // ✅ GLOBAL SCOPE for this render
-
- 
+ const normalize = (s: string | number | null | undefined): string =>
+  String(s ?? '').replace(/^0+/, '').trim().toLowerCase();
 
 
  // Define interface for Assigned Skills JSON
@@ -64,26 +64,51 @@ export default class OjtRosterJqueryWebPart extends BaseClientSideWebPart<IOjtRo
 
 //const valueToSend = this.properties.test2;
 const valueToSend = this.properties.test2 || $('#locationDropdown').val();
+const sanitizedValue = String(valueToSend ?? '').replace(/^0+/, '');
 
   
 // For Title
-$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('LocationList')/items?$filter=Title eq '" + valueToSend + "'", function( data ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$filter=Title eq '" + valueToSend + "'", function( data ) {
   const nameValue = data.value[0].Description
-  $("#Title").text(nameValue); 
-   console.log("LocationDisplay:", data ); 
+  $("#Title").text(nameValue);
+  console.log("LocationDisplay:", data);
 },"json");
 
+
 // For Dropdown - Location
-$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('LocationList')/items?$OrderBy Title asc", function( data ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$OrderBy Title asc", function( data ) {
    console.log("LocationDropdown:", data ); 
+},"json");
+
+// For Skills Bridge
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$filter=startswith(Title,'061')&$OrderBy=Title asc", function( data ) {
+   console.log("Skills-Bridge:", data.value ); 
+},"json");
+
+// For Location Bridge
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items", function( data ) {
+   console.log("Location-Bridge:", data.value ); 
+},"json");
+
+// For DocURL Bridge
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillDocURL')/items", function( data ) {
+   console.log("DocURL-Bridge:", data.value ); 
+},"json");
+
+// For BudgetedActual Bridge
+
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_BudgetedActual')/items?$filter=field_1 eq '" + sanitizedValue + "'", function( data ) {
+   console.log("BudgetedActual-Bridge:", data.value ); 
 },"json");
 
 
 // Get Employees, Skills and Assigned Skills
 $.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$top=5000&$filter=substringof('lumber', Department) and substringof('" + valueToSend + "', Department)&$orderby=Last_x0020_name asc", function( data ) { 
    const EmployeeData = data.value;
-$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillList')/items?$Filter=SkillCatagory/Title eq 'Skill' & $OrderBy Title asc", function( data4 ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$filter=startswith(Title,'061')&$OrderBy=Title asc", function( data4 ) {
 const SkillsData = data4.value;  
+
+
 
 
 
@@ -135,13 +160,11 @@ if (emp.Skills) {
 }
  // Find matching skill by Code
  
-const assigned = skills.filter(skill =>
-    skill.Code?.toString().trim().toLowerCase() === aSkill.Title?.toString().trim().toLowerCase()
-)[0];
+const assigned = (skills.filter(skill => normalize(skill.Code) === normalize(aSkill.Title)))[0];
 
 
   if (assigned) {
-  const key = aSkill.Title?.trim().toLowerCase();
+  const key = normalize(aSkill.Title);
   countsBySkillTitle[key] = (countsBySkillTitle[key] || 0) + 1;
 
   const CertDate = new Date(assigned.AssessedOn);
@@ -191,39 +214,85 @@ bodyrow += "</tr>";
 
 // console.log("Raw data:", data);
 
-$.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('BudgetedActual')/items?Filter=Location/Title eq '" + valueToSend + "' &$Select=BudgetedActual,TrainingGoal,Skill/Title,Location/Title&$Expand=Skill,Location&$top=5000", function( data20 ) {
-const BgtAct = data20.value;   
- const ColumnSpan = 3 + SkillsData.length
-// const ColumnSpan2 = 2 + SkillsData.length
+
+//
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_BudgetedActual')/items?$filter=field_1 eq '" + sanitizedValue + "'", function( data20 ) {
+const BgtAct = data20.value;  
+console.log( "BudgetedActual Data:", BgtAct ) 
+
+ // Normalize SkillsData by stripping leading zeros from Title
+  interface ISkillData {
+    Title: string;
+    field_1?: string;
+    [key: string]: unknown;
+  }
+
+  interface ICleanedSkillData extends ISkillData {
+    CleanTitle: string;
+  }
+
+  const CleanedSkillsData: ICleanedSkillData[] = SkillsData.map((skill: ISkillData): ICleanedSkillData => ({
+    ...skill,
+   CleanTitle: normalize(skill.Title)
+  }));
+
+
+
+ const ColumnSpan = 3 + CleanedSkillsData.length
+// const ColumnSpan2 = 2 + CleanedSkillsData.length
 bodyrow  += "<tr class='table-primary'>";
 bodyrow  += "<th colspan="+ColumnSpan+"> Allocations </th>";
 bodyrow  += "<tr>";
 
-let rowSum = 0; 
+let rowSum = 0;
 
-bodyrow  += "<tr>";
-bodyrow  += "<td> Proficiency Lvl 1 </td>";
-bodyrow  += "<td colspan=2> <strong>Budgeted Actual</strong> </td>";
-$.each(SkillsData, function(index,skills2){
-  $.each(BgtAct, function(index,Budget) {
-   if(Budget.Skill.Title === skills2.Title && Budget.Location.Title === valueToSend)  {
- const val = parseFloat(Budget.BudgetedActual) || 0;
+bodyrow += "<tr>";
+bodyrow += "<td> Proficiency Lvl 1 </td>";
+bodyrow += "<td colspan=2> <strong>Budgeted Actual</strong> </td>";
+
+$.each(CleanedSkillsData, function(index, skills2) {
+  const matchingBudgets = BgtAct.filter((Budget: { field_3: string; }) =>
+   normalize(Budget.field_3) === skills2.CleanTitle
+  );
+
+  console.log("Skill:", skills2.CleanTitle, "Matches:", matchingBudgets.length);
+
+  if (matchingBudgets.length > 0) {
+    $.each(matchingBudgets, function(_, Budget) {
+      const rawVal = String(Budget.field_4 || '').trim();
+      const val = parseFloat(rawVal) || 0;
       rowSum += val;
       bodyrow += "<td style='text-align: center;'>" + val + "</td>";
-   }
-  });
+    });
+  } else {
+    bodyrow += "<td style='text-align: center;'>0</td>";
+  }
 });
+
+console.log("Final rowSum:", rowSum);
+
+
+
+
 bodyrow  += "</tr>";
 bodyrow  += "<tr>";
 bodyrow  += "<td class='table-success'> Proficiency Lvl 2 </td>";
 bodyrow  += "<td colspan=2> <strong>Actual + Support Training Goal</strong> </td>";
-$.each(SkillsData, function(index,skills3){
-  $.each(BgtAct, function(index,Goal) {
-   if(Goal.Skill.Title === skills3.Title && Goal.Location.Title === valueToSend)  {
-  bodyrow  += "<td style='text-align: center;'>" + Goal.TrainingGoal +"</td>";
-    }
-  });
+$.each(CleanedSkillsData, function(index, skills3) {
+  const matchingGoals = BgtAct.filter((goal: { field_3: string;}) =>
+    String(goal.field_3 || '').replace(/^0+/, '').trim().toLowerCase() === skills3.CleanTitle
+  );
+
+  if (matchingGoals.length > 0) {
+    $.each(matchingGoals, function(_, Goal) {
+      bodyrow += "<td style='text-align: center;'>" + Goal.field_5 + "</td>";
+    });
+  } else {
+    bodyrow += "<td style='text-align: center;'>0</td>"; // fallback if no match
+  }
 });
+
+
 bodyrow  += "</tr>";
 
 bodyrow  += "<tr>";
@@ -239,8 +308,8 @@ bodyrow  += "</tr>";
 bodyrow  += "<tr>";
 bodyrow  += "<td class='table-warning'> Certification Expired </td>";
 bodyrow  += "<td colspan=2> <strong>Total</strong> </td>";
-$.each(SkillsData, function(index, aSkill) {
-    const key = aSkill.Title?.trim().toLowerCase();
+$.each(CleanedSkillsData, function(index, aSkill) {
+    const key = aSkill.CleanTitle?.trim().toLowerCase();
     const count = countsBySkillTitle[key] || 0;
     bodyrow += `<td style='text-align:center'>${count}</td>`;
 });
@@ -249,20 +318,24 @@ bodyrow  += "</tr>";
 bodyrow  += "<tr>";
 bodyrow  += "<td></td>";
 bodyrow  += "<td colspan=2> <strong>Varience</strong> </td>";
-$.each(SkillsData, function(index, aSkill) {
-   $.each(BgtAct, function(index,Goal) {
-  if(Goal.Skill.Title === aSkill.Title && Goal.Location.Title === valueToSend)  {
-  const key = aSkill.Title?.trim().toLowerCase();
-  const count = countsBySkillTitle[key] || 0;
-  const Varance = Math.abs(count - Goal.TrainingGoal)
-  if(Varance > 0) {
-  bodyrow += "<td style='text-align:center'> +"+Varance+"</td>";
+$.each(CleanedSkillsData, function(index, aSkill) {
+  const matchingGoals = BgtAct.filter((goal: { field_3: string; }) =>
+    String(goal.field_3 || '').replace(/^0+/, '').trim().toLowerCase() === aSkill.CleanTitle
+  );
+
+  if (matchingGoals.length > 0) {
+    $.each(matchingGoals, function(_, Goal) {
+      const key = aSkill.CleanTitle;
+      const count = countsBySkillTitle[key] || 0;
+      const Varance = Math.abs(count - Goal.field_5);
+
+      bodyrow += "<td style='text-align:center'>" + (Varance > 0 ? "+" + Varance : Varance) + "</td>";
+    });
+  } else {
+    const key = aSkill.CleanTitle;
+   const count = countsBySkillTitle[key] || 0;
+    bodyrow += "<td style='text-align:center'>" + count + "</td>"; // fallback if no Goal match
   }
-  else {
-  bodyrow += "<td style='text-align:center'>" + Varance + "</td>";
-  }
-  }
-  });
 });
 bodyrow  += "</tr>";
 
@@ -304,85 +377,82 @@ $(document).on("click", ".employee-link", function (e) {
         AsSkills = [];
       }
 
-      // Fetch Skills catalog to cross-reference
-      $.get(
-        "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillList')/items?$orderby=Title asc",
-        function (data4) {
-          const SkillsData = data4.value;
+      // Fetch Skills catalog to cross-reference (ordered by SkillList.Title)
+$.get(
+  "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$orderby=Title asc&$top=5000",
+  function (data4) {
+    const SkillsData = data4.value; // already Title-asc
 
-          // Only keep skills that exist in SkillList
-          const filteredSkills = AsSkills.filter((empSkill: IAssignedSkill) =>
-            SkillsData.some(
-              (s: { Title: string }) =>
-                s.Title?.trim().toLowerCase() === empSkill.Code?.trim().toLowerCase()
-            )
-          );
+    // Map employee's assigned skills by normalized Code for O(1) lookup
+    const empSkillByCode = new Map(
+      (AsSkills || []).map(s => [(s.Code || "").trim().toLowerCase(), s])
+    );
 
-          if (filteredSkills.length === 0) {
-            $("#employeeModalBody").html("<p>No skills found for this employee.</p>");
-            return;
-          }
+    let tableRows = "";
 
-          let tableRows = "";
+    // ✅ Iterate SkillList (keeps SkillList.Title sort)
+    for (const s of SkillsData) {
+      const codeNorm = (s.Title || "").trim().toLowerCase();
+      const empSkill = empSkillByCode.get(codeNorm);
+      if (!empSkill) continue; // only include skills the employee actually has
 
-          $.each(filteredSkills, function (_index, empSkill: IAssignedSkill) {
-            const skillObj = SkillsData.find(
-              (s: { Title: string }) =>
-                s.Title?.trim().toLowerCase() === empSkill.Code?.trim().toLowerCase()
-            );
+      const skillTitle = empSkill.Code || s.Title || "—";
+      const skillDesc = s.field_1 || skillTitle;
 
-            const skillTitle = empSkill.Code || "—";
-            const skillDesc = skillObj?.Description || skillTitle;
+      const effDate = empSkill.AssessedOn
+        ? new Date(new Date(empSkill.AssessedOn).getTime() + new Date().getTimezoneOffset() * 60000)
+            .toLocaleDateString()
+        : "—";
 
-           const effDate = empSkill.AssessedOn
-           ? new Date(new Date(empSkill.AssessedOn).getTime() + new Date().getTimezoneOffset() * 60000)
-           .toLocaleDateString()
-           : "—";
+      const profLevel = empSkill.Proficiency || "—";
+      const assessedBy = empSkill.AssessedBy || "—";
 
+      tableRows += `
+        <tr>
+          <td>
+            <strong>${skillDesc}</strong><br>
+            <small>${skillTitle}</small>
+          </td>
+          <td>${effDate}</td>
+          <td style="text-align:center;">${profLevel}</td>
+          <td>${assessedBy}</td>
+        </tr>
+      `;
+    }
 
+    if (!tableRows) {
+      $("#employeeModalBody").html("<p>No skills found for this employee.</p>");
+      return;
+    }
 
-            const profLevel = empSkill.Proficiency || "—";
-            const assessedBy = empSkill.AssessedBy || "—";
+    const modalBody = `
+      <table class="table table-bordered table-sm mt-3">
+        <thead class="table-light">
+          <tr>
+            <th>Certification</th>
+            <th>Date Acquired</th>
+            <th style="text-align:center;">Proficiency Level</th>
+            <th>Assessed By</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRows}
+        </tbody>
+      </table>
+    `;
 
-            tableRows += `
-              <tr>
-                <td>
-                  <strong>${skillDesc}</strong><br>
-                  <small>${skillTitle}</small>
-                </td>
-                <td>${effDate}</td>
-                <td style="text-align:center;">${profLevel}</td>
-                <td>${assessedBy}</td>
-              </tr>
-            `;
-          });
+    $("#employeeModalBody").html(modalBody);
+  },
+  "json"
+);
 
-          const modalBody = `
-            <table class="table table-bordered table-sm mt-3">
-              <thead class="table-light">
-                <tr>
-                  <th>Certification</th>
-                  <th>Date Acquired</th>
-                  <th style="text-align:center;">Proficiency Level</th>
-                  <th>Assessed By</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${tableRows}
-              </tbody>
-            </table>
-          `;
-
-          $("#employeeModalBody").html(modalBody);
-        },
-        "json"
-      );
     },
     "json"
   );
 });
 // Modal Render End
 
+// Attach PDF Links to cells with data-empid and data-skillcode if file exists
 function attachPdfLinks(): void {
   const siteUrl = "https://parrco.sharepoint.com/sites/Training-PerformanceEvolution";
   const folderPath = "/sites/Training-PerformanceEvolution/Shared Documents/OJT Certification Rosters/Certifications";
@@ -427,37 +497,60 @@ function attachPdfLinks(): void {
  
 
 // Get Skills For Table Header
-    $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillList')/items?$Filter=SkillCatagory/Title eq 'Skill' & $OrderBy Title asc", function( data ) {
-    const SkillsData = data.value;
-    $.get( "https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('SkillDocURL')/items?$OrderBy Title asc", function( data30 ) {
-    const DocLinks = data30.value;
-    let headercol = ""
-    headercol += "<tr>";
-    headercol += "<th>Employee Name</th>";
-    headercol += "<th >Job Title</th>";
-    headercol += "<th >Seniority Date</th>";
-  $.each(SkillsData, function(index, skill) {
-  if (skill.SkillCatagoryId === 1) {
-    const matchingLink = DocLinks.find((link: { Title: string; SkillDocLink: { Url: string; }; }) =>
-      link.Title?.trim().toLowerCase() === skill.Title?.trim().toLowerCase()
+$.get(
+  "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$filter=startswith(Title,'061')&$orderby=Title asc",
+  function (data) {
+    const SkillsData = (data && data.value) ? data.value : [];
+
+    $.get(
+      "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillDocURL')/items?$orderby=Title asc",
+      function (data30) {
+        const DocLinks = (data30 && data30.value) ? data30.value : [];
+        console.log("DocLinks for Header:", DocLinks);
+
+        let headercol = "";
+        headercol += "<tr>";
+        headercol += "<th>Employee Name</th>";
+        headercol += "<th>Job Title</th>";
+        headercol += "<th>Seniority Date</th>";
+
+        $.each(SkillsData, function (index, skill) {
+          const skillTitle = (skill?.Title || "").trim();
+          if (skillTitle.startsWith("061")) {
+            // Find matching doc link without using Array.prototype.find
+            let matchingLink: Record<string, unknown> | null = null;
+            const targetTitle = skillTitle.toLowerCase();
+
+            for (let i = 0; i < DocLinks.length; i++) {
+              const linkTitle = (DocLinks[i]?.Title || "").trim().toLowerCase();
+              if (linkTitle === targetTitle) {
+                matchingLink = DocLinks[i];
+                break;
+              }
+            }
+
+            // Use field_2 (renamed from Link)
+            const safeUrl = matchingLink?.field_2; // don't re-encode
+
+            if (safeUrl) {
+              headercol += `<th style="text-align:center;">
+                <a href="${safeUrl}" target="_blank" rel="noopener" style="text-decoration:none;">${skill.field_1 || ""}</a>
+              </th>`;
+            } else {
+              headercol += `<th style="text-align:center;">${skill.field_1 || ""}</th>`;
+            }
+          }
+        });
+
+        headercol += "</tr>";
+        $("#data-table thead").html(headercol);
+      },
+      "json"
     );
+  },
+  "json"
+);
 
-   if (matchingLink && matchingLink.Link) {
-  const safeUrl = matchingLink.Link; // Don't re-encode
-  headercol += `<th style='text-align:center;'>
-    <a href='${safeUrl}' target='_blank' style='text-decoration:none;'>${skill.Description}</a>
-  </th>`;
-} else {
-  headercol += `<th style='text-align:center;'>${skill.Description}</th>`;
-}
-  }
-});
-
-   headercol += "</tr>";
-   $("#data-table thead").html(headercol);
-},"json");
-},"json");
- 
 
 
 
@@ -534,12 +627,12 @@ function attachPdfLinks(): void {
     </section> --->
     `;
 
- $.get("https://parrco.sharepoint.com/sites/TrainingDev/_api/web/lists/getbytitle('LocationList')/items?$OrderBy Title asc", (data) => {
+ $.get("https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$OrderBy=ID asc", (data) => {
   const defaultLocation = this.properties.test2 || '02';
   let options = "";
   $.each(data.value, function(index, item) {
     const selectedAttr = (item.Title === defaultLocation) ? 'selected' : '';
-    options += `<option value="${item.Title}" ${selectedAttr}>${item.Description || item.Title}</option>`;
+    options += `<option value="${item.Title}" ${selectedAttr}>${item.field_1 || item.Title}</option>`;
   });
   $('#locationDropdown').html(options);
   console.log("Location list data:", data);
