@@ -182,7 +182,7 @@ const assigned = (skills.filter(skill => normalize(skill.Code) === normalize(aSk
   threeYearAgo.setMonth(threeYearAgo.getMonth() - 33);
   
   const prof = assigned.Proficiency.toString().trim();
-
+   // console.log("Proficiency for", emp.Employee_x0020_Number, "Skill:", aSkill.Title, "Code", assigned.Code, "is", prof, "Assigned:", assigned);
   let cssClass = "";
   let cellText = formattedDate;
 
