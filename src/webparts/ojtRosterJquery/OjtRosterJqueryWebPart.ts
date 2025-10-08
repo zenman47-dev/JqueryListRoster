@@ -168,7 +168,7 @@ const assigned = (skills.filter(skill => normalize(skill.Code) === normalize(aSk
   if (assigned) {
   const key = normalize(aSkill.Title);
   countsBySkillTitle[key] = (countsBySkillTitle[key] || 0) + 1;
- console.log("Matched Skill for", emp.Employee_x0020_Number, "Skill:", aSkill.Title, "Assigned:", assigned);
+ 
   const CertDate = new Date(assigned.AssessedOn);
   const correctedDate = new Date(CertDate.getTime() + CertDate.getTimezoneOffset() * 60000);
   const formattedDate = `${("0" + (correctedDate.getMonth() + 1)).slice(-2)}/` +
@@ -180,7 +180,7 @@ const assigned = (skills.filter(skill => normalize(skill.Code) === normalize(aSk
 
   const threeYearAgo = new Date();
   threeYearAgo.setMonth(threeYearAgo.getMonth() - 33);
-  console.log("One Year Ago:", oneYearAgo, "Three Year Ago:", threeYearAgo);
+  
   const prof = assigned.Proficiency.toString().trim();
 
   let cssClass = "";
