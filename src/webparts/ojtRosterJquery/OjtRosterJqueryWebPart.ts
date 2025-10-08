@@ -570,7 +570,7 @@ $.get(
    
     <div class="row fullWidth">
    <div class="col-md-5 d-flex align-items-center gap-2">
-  <h5 class="mb-0 text-nowrap">OJT Roster for</h5>
+  <h5 class="mb-0 text-nowrap">Lumber OJT Roster for</h5>
   <select 
     class="form-select form-select-sm" 
     style="width: 170px; font-size: 1.25rem; font-weight: 500; line-height: 1.5;margin-left: -8px; " 
@@ -676,7 +676,7 @@ $('#printWebPart').on('click', () => {
     printWindow.document.write(`
    <html>
   <head>
-    <title>OJT Roster</title>
+    <title>Lumber OJT Roster</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <style>
       @page {
