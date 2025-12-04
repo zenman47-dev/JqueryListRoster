@@ -461,8 +461,8 @@ $.get(
 
 // Attach PDF Links to cells with data-empid and data-skillcode if file exists
 function attachPdfLinks(): void {
-  const siteUrl = "https://parrco.sharepoint.com/sites/Training-PerformanceEvolution";
-  const folderPath = "/sites/Training-PerformanceEvolution/Shared Documents/OJT Certification Rosters/Certifications";
+  const siteUrl = "https://parrco.sharepoint.com";
+  const folderPath = "/Cert_Roster_Documents/certifications";
   const siteUrl2 = "https://parrco.sharepoint.com";
 
   $("#data-table td[data-empid][data-skillcode]").each(function () {
@@ -471,7 +471,7 @@ function attachPdfLinks(): void {
     const skillCode = $td.data("skillcode");
     const fileName = `${empId}_${skillCode}.pdf`;
 
-    const checkUrl = `${siteUrl}/_api/web/GetFileByServerRelativeUrl('${folderPath}/${fileName}')`;
+    const checkUrl = `${siteUrl}${folderPath}/${fileName}`;
 
     $.ajax({
       url: checkUrl,
