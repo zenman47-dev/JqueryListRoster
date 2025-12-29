@@ -197,9 +197,11 @@ const assigned = (skills.filter(skill => normalize(skill.Code) === normalize(aSk
   } else if (CertDate < threeYearAgo && aSkill.Title === "061015") {
     cssClass = "table-warning";
   } else if (prof === "2") {
-    cssClass = "table-success";
+    // cssClass = "table-success";
+    cssClass = "table-light";
   } else if (prof === "3") {
-    cssClass = "table-danger";
+    // cssClass = "table-danger";
+    cssClass = "table-light";
   }
 
   // 🔑 Add placeholder <td> with dataset for later link injection
