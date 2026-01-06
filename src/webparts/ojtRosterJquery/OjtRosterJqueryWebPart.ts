@@ -192,11 +192,13 @@ const assigned = (skills.filter(skill => normalize(skill.Code) === normalize(aSk
   } else if (prof === "Suspended") {
     cssClass = "table-secondary";
     cellText = "Suspended";
+  } else if (CertDate < oneYearAgo && ["061010", "061011", "061012"].indexOf(aSkill.Title) !== -1) {
+    cssClass = "table-light";
   } else if (CertDate < oneYearAgo && aSkill.Title !== "061015") {
     cssClass = "table-warning";
   } else if (CertDate < threeYearAgo && aSkill.Title === "061015") {
     cssClass = "table-warning";
-  } else if (prof === "2") {
+  }  else if (prof === "2") {
     // cssClass = "table-success";
     cssClass = "table-light";
   } else if (prof === "3") {
@@ -585,7 +587,7 @@ $.get(
    
   
    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="tooltip" title="Print This Document" id="printWebPart">
-    Print Roster <i class="bi bi-printer style="font-size: 2rem;" style=""margin-top:-5px;></i>
+    Print Roster <i class="bi bi-printer" style="font-size: 1rem"></i>
         </button>
 
 <script>
@@ -604,7 +606,20 @@ $.get(
      <table class="table table-sm table-bordered border-primary table-striped-columns table-hover w-auto" id="data-table">
       <thead></thead>
       <tbody>
-      <!--- Modal Start ---->
+      </tbody>
+      
+    </table>
+   
+     <div id="table-loading"
+       class="position-absolute top-0 start-0 w-100 h-100 d-none d-flex align-items-center justify-content-center"
+       style="z-index:10; background: rgba(255,255,255,.85);">
+    <div class="text-center">
+      <div class="spinner-border" role="status" aria-label="Loading roster"></div>
+      <div class="mt-2 fw-semibold">Loading roster…</div>
+    </div>
+  </div>
+</div>
+ <!--- Modal Start ---->
       <div class="modal fade" id="employeeModal" tabindex="-1" aria-labelledby="employeeModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">
@@ -619,18 +634,6 @@ $.get(
   </div>
 </div>
  <!--- Modal End --->     
-      </tbody>
-    </table>
-   
-     <div id="table-loading"
-       class="position-absolute top-0 start-0 w-100 h-100 d-none d-flex align-items-center justify-content-center"
-       style="z-index:10; background: rgba(255,255,255,.85);">
-    <div class="text-center">
-      <div class="spinner-border" role="status" aria-label="Loading roster"></div>
-      <div class="mt-2 fw-semibold">Loading roster…</div>
-    </div>
-  </div>
-</div>
 
 
     </div>
