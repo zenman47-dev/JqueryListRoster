@@ -46,6 +46,236 @@ export default class OjtRosterJqueryWebPart extends BaseClientSideWebPart<IOjtRo
   String(s ?? '').replace(/^0+/, '').trim().toLowerCase();
 const showTableLoading = (): void => { $("#table-loading").removeClass("d-none"); };
 const hideTableLoading = (): void => { $("#table-loading").addClass("d-none"); };
+const showEmployeeModalFallback = (): void => {
+  const modalEl = document.getElementById("employeeModal");
+  if (!modalEl) {
+    return;
+  }
+
+  modalEl.classList.add("show");
+  modalEl.setAttribute("style", "display:block;");
+  modalEl.removeAttribute("aria-hidden");
+  document.body.classList.add("modal-open");
+
+  if (!document.getElementById("employeeModalBackdrop")) {
+    const backdrop = document.createElement("div");
+    backdrop.id = "employeeModalBackdrop";
+    backdrop.className = "modal-backdrop fade show";
+    document.body.appendChild(backdrop);
+  }
+};
+const hideEmployeeModalFallback = (): void => {
+  const modalEl = document.getElementById("employeeModal");
+  if (modalEl) {
+    modalEl.classList.remove("show");
+    modalEl.setAttribute("style", "display:none;");
+    modalEl.setAttribute("aria-hidden", "true");
+  }
+
+  const backdrop = document.getElementById("employeeModalBackdrop");
+  if (backdrop) {
+    backdrop.remove();
+  }
+  document.body.classList.remove("modal-open");
+};
+const openEmployeeModal = (): void => {
+  const modalEl = document.getElementById("employeeModal");
+  if (!modalEl) {
+    return;
+  }
+
+  const bootstrapApi = (window as unknown as {
+    bootstrap?: {
+      Modal: {
+        getOrCreateInstance?: (el: Element) => { show: () => void };
+        new (el: Element): { show: () => void };
+      };
+    };
+  }).bootstrap;
+
+  if (bootstrapApi?.Modal) {
+    const modalInstance = typeof bootstrapApi.Modal.getOrCreateInstance === "function"
+      ? bootstrapApi.Modal.getOrCreateInstance(modalEl)
+      : new bootstrapApi.Modal(modalEl);
+    modalInstance.show();
+    return;
+  }
+
+  SPComponentLoader.loadScript("https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js")
+    .then(() => {
+      const loadedBootstrapApi = (window as unknown as {
+        bootstrap?: {
+          Modal: {
+            getOrCreateInstance?: (el: Element) => { show: () => void };
+            new (el: Element): { show: () => void };
+          };
+        };
+      }).bootstrap;
+
+      if (!loadedBootstrapApi?.Modal) {
+        showEmployeeModalFallback();
+        return;
+      }
+
+      const modalInstance = typeof loadedBootstrapApi.Modal.getOrCreateInstance === "function"
+        ? loadedBootstrapApi.Modal.getOrCreateInstance(modalEl)
+        : new loadedBootstrapApi.Modal(modalEl);
+      modalInstance.show();
+    })
+    .catch(error => {
+      console.error("Failed to load Bootstrap JS for modal:", error);
+      showEmployeeModalFallback();
+    });
+};
+const bindEmployeeModalHandler = (): void => {
+  $(document)
+    .off("click.employeeModalClose", "#employeeModal [data-bs-dismiss='modal']")
+    .on("click.employeeModalClose", "#employeeModal [data-bs-dismiss='modal']", function (e: JQuery.ClickEvent): void {
+      const bootstrapApi = (window as unknown as {
+        bootstrap?: {
+          Modal: {
+            getOrCreateInstance?: (el: Element) => { hide: () => void };
+            new (el: Element): { hide: () => void };
+          };
+        };
+      }).bootstrap;
+
+      const modalEl = document.getElementById("employeeModal");
+      if (!modalEl) {
+        return;
+      }
+
+      if (bootstrapApi?.Modal) {
+        const modalInstance = typeof bootstrapApi.Modal.getOrCreateInstance === "function"
+          ? bootstrapApi.Modal.getOrCreateInstance(modalEl)
+          : new bootstrapApi.Modal(modalEl);
+        modalInstance.hide();
+        return;
+      }
+
+      e.preventDefault();
+      hideEmployeeModalFallback();
+    });
+
+  $(document)
+    .off("click.employeeModalBackdrop", "#employeeModal")
+    .on("click.employeeModalBackdrop", "#employeeModal", function (e: JQuery.ClickEvent): void {
+      if (e.target === this) {
+        hideEmployeeModalFallback();
+      }
+    });
+
+  $(document)
+    .off("click.employeeModal", ".employee-link")
+    .on("click.employeeModal", ".employee-link", function (e: JQuery.ClickEvent): void {
+      e.preventDefault();
+      openEmployeeModal();
+
+      const empId = $(this).data("empid");
+      if (!empId) {
+        $("#employeeModalBody").html("<p>Unable to load employee details.</p>");
+        return;
+      }
+
+      $("#employeeModalBody").html("<p>Loading employee details...</p>");
+
+      $.get(
+        `https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$filter=Employee_x0020_Number eq '${empId}'`,
+        (data) => {
+          const emp = data?.value?.[0];
+          if (!emp) {
+            $("#employeeModalBody").html("<p>Employee record not found.</p>");
+            return;
+          }
+
+          const locationDisplay = typeof emp.location === "string" ? emp.location.slice(0, -4) : "";
+          $("#employeeModal .modal-title").html(
+            `<strong><span class="fs-5">${emp.Name || ""}</span></strong> (${empId})<br>
+            <span style="margin-top:-5px;">${locationDisplay}</span><br>
+            <span style="margin-top:-5px;">${emp.title0 || ""}</span>`
+          );
+
+          let AsSkills: IAssignedSkill[] = [];
+          try {
+            const parsed = emp.Skills ? JSON.parse(emp.Skills) : [];
+            if (Array.isArray(parsed)) {
+              AsSkills = parsed as IAssignedSkill[];
+            } else if (parsed && typeof parsed === "object") {
+              AsSkills = [parsed as IAssignedSkill];
+            }
+          } catch (err) {
+            console.error("Error parsing Skills JSON for", empId, err);
+            AsSkills = [];
+          }
+
+          $.get(
+            "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$orderby=Title asc&$top=5000",
+            (data4) => {
+              const SkillsData = data4?.value || [];
+              const empSkillByCode = new Map(
+                (AsSkills || []).map(s => [(s.Code || "").trim().toLowerCase(), s])
+              );
+
+              let tableRows = "";
+              for (const s of SkillsData) {
+                const codeNorm = (s.Title || "").trim().toLowerCase();
+                const empSkill = empSkillByCode.get(codeNorm);
+                if (!empSkill) continue;
+
+                const skillTitle = empSkill.Code || s.Title || "-";
+                const skillDesc = s.field_1 || skillTitle;
+                const effDate = empSkill.AssessedOn
+                  ? new Date(new Date(empSkill.AssessedOn).getTime() + new Date().getTimezoneOffset() * 60000)
+                    .toLocaleDateString()
+                  : "-";
+                const profLevel = empSkill.Proficiency || "-";
+                const assessedBy = empSkill.AssessedBy || "-";
+
+                tableRows += `
+                  <tr>
+                    <td>
+                      <strong>${skillDesc}</strong><br>
+                      <small>${skillTitle}</small>
+                    </td>
+                    <td>${effDate}</td>
+                    <td style="text-align:center;">${profLevel}</td>
+                    <td>${assessedBy}</td>
+                  </tr>
+                `;
+              }
+
+              if (!tableRows) {
+                $("#employeeModalBody").html("<p>No skills found for this employee.</p>");
+                return;
+              }
+
+              $("#employeeModalBody").html(`
+                <table class="table table-bordered table-sm mt-3">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Certification</th>
+                      <th>Date Acquired</th>
+                      <th style="text-align:center;">Proficiency Level</th>
+                      <th>Assessed By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${tableRows}
+                  </tbody>
+                </table>
+              `);
+            },
+            "json"
+          ).fail(() => {
+            $("#employeeModalBody").html("<p>Unable to load certification catalog.</p>");
+          });
+        },
+        "json"
+      ).fail(() => {
+        $("#employeeModalBody").html("<p>Unable to load employee details.</p>");
+      });
+    });
+};
 
 
  // Define interface for Assigned Skills JSON
@@ -352,117 +582,6 @@ bodyrow  += "</tr>";
 
 
 
-// Modal Render Start
-$(document).on("click", ".employee-link", function (e: JQuery.ClickEvent): void {
-  e.preventDefault();
-
-  const empId = $(this).data("empid"); // Employee Number (unique key)
-
-  // Show initial loading for Modal
-  $("#employeeModalBody").html("<p>Loading employee details...</p>");
-
-  // Fetch full employee record
-  $.get(
-    `https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$filter=Employee_x0020_Number eq '${empId}'`,
-    function (data) {
-      const emp = data.value[0];
-
-      // Set Modal Header (name + title)
-      $("#employeeModal .modal-title").html(
-        `<strong><span class="fs-5">${emp.Name}</span></strong> (${empId})<br>
-        <span style="margin-top:-5px;">${emp.location.slice(0, -4)}</span><br>
-        <span style="margin-top:-5px;">${emp.title0}</span>`
-      );
-
-      // Parse Assigned Skills JSON (handles object or array)
-      let AsSkills: IAssignedSkill[] = [];
-      try {
-        const parsed = emp.Skills ? JSON.parse(emp.Skills) : [];
-        if (Array.isArray(parsed)) {
-          AsSkills = parsed as IAssignedSkill[];
-        } else if (parsed && typeof parsed === "object") {
-          AsSkills = [parsed as IAssignedSkill];
-        }
-      } catch (err) {
-        console.error("Error parsing Skills JSON for", empId, err);
-        AsSkills = [];
-      }
-
-      // Fetch Skills catalog to cross-reference (ordered by SkillList.Title)
-$.get(
-  "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$orderby=Title asc&$top=5000",
-  function (data4) {
-    const SkillsData = data4.value; // already Title-asc
-
-    // Map employee's assigned skills by normalized Code for O(1) lookup
-    const empSkillByCode = new Map(
-      (AsSkills || []).map(s => [(s.Code || "").trim().toLowerCase(), s])
-    );
-
-    let tableRows = "";
-
-    // ✅ Iterate SkillList (keeps SkillList.Title sort)
-    for (const s of SkillsData) {
-      const codeNorm = (s.Title || "").trim().toLowerCase();
-      const empSkill = empSkillByCode.get(codeNorm);
-      if (!empSkill) continue; // only include skills the employee actually has
-
-      const skillTitle = empSkill.Code || s.Title || "—";
-      const skillDesc = s.field_1 || skillTitle;
-
-      const effDate = empSkill.AssessedOn
-        ? new Date(new Date(empSkill.AssessedOn).getTime() + new Date().getTimezoneOffset() * 60000)
-            .toLocaleDateString()
-        : "—";
-
-      const profLevel = empSkill.Proficiency || "—";
-      const assessedBy = empSkill.AssessedBy || "—";
-
-      tableRows += `
-        <tr>
-          <td>
-            <strong>${skillDesc}</strong><br>
-            <small>${skillTitle}</small>
-          </td>
-          <td>${effDate}</td>
-          <td style="text-align:center;">${profLevel}</td>
-          <td>${assessedBy}</td>
-        </tr>
-      `;
-    }
-
-    if (!tableRows) {
-      $("#employeeModalBody").html("<p>No skills found for this employee.</p>");
-      return;
-    }
-
-    const modalBody = `
-      <table class="table table-bordered table-sm mt-3">
-        <thead class="table-light">
-          <tr>
-            <th>Certification</th>
-            <th>Date Acquired</th>
-            <th style="text-align:center;">Proficiency Level</th>
-            <th>Assessed By</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${tableRows}
-        </tbody>
-      </table>
-    `;
-
-    $("#employeeModalBody").html(modalBody);
-  },
-  "json"
-);
-
-    },
-    "json"
-  );
-});
-// Modal Render End
-
 // Attach PDF Links to cells with data-empid and data-skillcode if file exists
 function attachPdfLinks(): void {
   const siteUrl = "https://parrco.sharepoint.com";
@@ -650,6 +769,8 @@ $.get(
       </div>
     </section> --->
     `;
+
+   bindEmployeeModalHandler();
 
  $.get("https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$OrderBy=ID asc", (data) => {
   const defaultLocation = this.properties.test2 || '02';
