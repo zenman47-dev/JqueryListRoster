@@ -10,7 +10,7 @@ import { escape } from '@microsoft/sp-lodash-subset';
 import { SPComponentLoader } from '@microsoft/sp-loader';
 import styles from './OjtRosterJqueryWebPart.module.scss';
 import * as strings from 'OjtRosterJqueryWebPartStrings';
-import * as $ from 'jquery'
+import $ from 'jquery';
 
 export interface IOjtRosterJqueryWebPartProps {
   description: string;
@@ -181,8 +181,13 @@ const bindEmployeeModalHandler = (): void => {
 
       $.get(
         `https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$filter=Employee_x0020_Number eq '${empId}'`,
-        (data) => {
-          const emp = data?.value?.[0];
+        (data: { value?: Array<Record<string, unknown>> }) => {
+          const emp = data?.value?.[0] as {
+            location?: string;
+            Name?: string;
+            title0?: string;
+            Skills?: string;
+          } | undefined;
           if (!emp) {
             $("#employeeModalBody").html("<p>Employee record not found.</p>");
             return;
@@ -210,7 +215,7 @@ const bindEmployeeModalHandler = (): void => {
 
           $.get(
             "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$orderby=Title asc&$top=5000",
-            (data4) => {
+            (data4: { value?: Array<{ Title?: string; field_1?: string }> }) => {
               const SkillsData = data4?.value || [];
               const empSkillByCode = new Map(
                 (AsSkills || []).map(s => [(s.Code || "").trim().toLowerCase(), s])
@@ -286,6 +291,46 @@ const bindEmployeeModalHandler = (): void => {
   AssessedBy?: string;  // Person who assessed
 }
 
+   interface ISharePointListResponse<T> {
+    value: T[];
+   }
+
+   interface IEmployeeListItem {
+    Hire_x0020_date: string;
+    Employee_x0020_Number: string;
+    Name: string;
+    title0: string;
+    Skills?: string;
+    [key: string]: unknown;
+   }
+
+   interface ISkillListItem {
+    Title: string;
+    field_1?: string;
+    [key: string]: unknown;
+   }
+
+   interface IBudgetActualItem {
+    field_1?: string;
+    field_3?: string;
+    field_4?: string | number;
+    field_5?: string | number;
+    [key: string]: unknown;
+   }
+
+   interface IDocLinkItem {
+    Title?: string;
+    field_2?: string;
+    [key: string]: unknown;
+   }
+
+   interface ILocationListItem {
+    Title?: string;
+    field_1?: string;
+    Description?: string;
+    [key: string]: unknown;
+   }
+
   SPComponentLoader.loadCss('https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css');
   SPComponentLoader.loadCss('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css');
   SPComponentLoader.loadCss('https://cdn.jsdelivr.net/npm/bootstrap-table@1.24.1/dist/bootstrap-table.min.css');
@@ -300,44 +345,44 @@ const sanitizedValue = String(valueToSend ?? '').replace(/^0+/, '');
 
   
 // For Title
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$filter=Title eq '" + valueToSend + "'", function( data ) {
-  const nameValue = data.value[0].Description
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$filter=Title eq '" + valueToSend + "'", function( data: { value: Array<{ Description?: string }> } ) {
+  const nameValue = data.value[0]?.Description || "";
   $("#Title").text(nameValue);
   console.log("LocationDisplay:", data);
 },"json");
 
 
 // For Dropdown - Location
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$OrderBy Title asc", function( data ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$OrderBy Title asc", function( data: { value: Array<Record<string, unknown>> } ) {
    console.log("LocationDropdown:", data ); 
 },"json");
 
 // For Skills Bridge
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$filter=startswith(Title,'061')&$OrderBy=Title asc", function( data ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$filter=startswith(Title,'061')&$OrderBy=Title asc", function( data: { value: Array<Record<string, unknown>> } ) {
    console.log("Skills-Bridge:", data.value ); 
 },"json");
 
 // For Location Bridge
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items", function( data ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items", function( data: { value: Array<Record<string, unknown>> } ) {
    console.log("Location-Bridge:", data.value ); 
 },"json");
 
 // For DocURL Bridge
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillDocURL')/items", function( data ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillDocURL')/items", function( data: { value: Array<Record<string, unknown>> } ) {
    console.log("DocURL-Bridge:", data.value ); 
 },"json");
 
 // For BudgetedActual Bridge
 
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_BudgetedActual')/items?$filter=field_1 eq '" + sanitizedValue + "'", function( data ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_BudgetedActual')/items?$filter=field_1 eq '" + sanitizedValue + "'", function( data: { value: Array<Record<string, unknown>> } ) {
    console.log("BudgetedActual-Bridge:", data.value ); 
 },"json");
 
 showTableLoading();
 // Get Employees, Skills and Assigned Skills
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$top=5000&$filter=substringof('lumber', Department) and substringof('" + valueToSend + "', Department)&$orderby=Last_x0020_name asc", function( data ) { 
-   const EmployeeData = data.value;
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$filter=startswith(Title,'061')&$OrderBy=Title asc", function( data4 ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('EmployeeList')/items?$top=5000&$filter=substringof('lumber', Department) and substringof('" + valueToSend + "', Department)&$orderby=Last_x0020_name asc", function( data: ISharePointListResponse<IEmployeeListItem> ) { 
+  const EmployeeData = data.value;
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$filter=startswith(Title,'061')&$OrderBy=Title asc", function( data4: ISharePointListResponse<ISkillListItem> ) {
 const SkillsData = data4.value;  
 
 
@@ -348,7 +393,7 @@ const SkillsData = data4.value;
  console.log( "Skills Data:", SkillsData ) 
  console.log( "Employee Data:", EmployeeData )
 
- $.each(EmployeeData, function(index, emp) {   //Emp Loop Start
+ $.each(EmployeeData, function(index: number, emp: IEmployeeListItem) {   //Emp Loop Start
 
   bodyrow += "<tr>";
     const dateObj = new Date(emp.Hire_x0020_date);
@@ -370,7 +415,7 @@ const SkillsData = data4.value;
   bodyrow += "<td nowrap>" + emp.title0 + "</td>";
   bodyrow += "<td nowrap style='text-align:center;'>" + formattedDate +"</td>";
   
-  $.each(SkillsData, function(index, aSkill) { // Skills Loop start
+  $.each(SkillsData, function(index: number, aSkill: ISkillListItem) { // Skills Loop start
 
 //  console.log("EmployeeData for", emp.Employee_x0020_Number, emp.Skills);
 
@@ -457,7 +502,7 @@ bodyrow += "</tr>";
 
 
 //
-$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_BudgetedActual')/items?$filter=field_1 eq '" + sanitizedValue + "'", function( data20 ) {
+$.get( "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_BudgetedActual')/items?$filter=field_1 eq '" + sanitizedValue + "'", function( data20: ISharePointListResponse<IBudgetActualItem> ) {
 const BgtAct = data20.value;  
 console.log( "BudgetedActual Data:", BgtAct ) 
 
@@ -491,15 +536,15 @@ bodyrow += "<tr>";
 bodyrow += "<td> Proficiency Lvl 1 </td>";
 bodyrow += "<td colspan=2> <strong>Budgeted Actual</strong> </td>";
 
-$.each(CleanedSkillsData, function(index, skills2) {
-  const matchingBudgets = BgtAct.filter((Budget: { field_3: string; }) =>
-   normalize(Budget.field_3) === skills2.CleanTitle
-  );
+$.each(CleanedSkillsData, function(index: number, skills2: ICleanedSkillData) {
+ const matchingBudgets = BgtAct.filter((budget: IBudgetActualItem) =>
+  normalize(String(budget.field_3 ?? '')) === skills2.CleanTitle
+);
 
   console.log("Skill:", skills2.CleanTitle, "Matches:", matchingBudgets.length);
 
   if (matchingBudgets.length > 0) {
-    $.each(matchingBudgets, function(_, Budget) {
+    $.each(matchingBudgets, function(_: number, Budget: { field_4?: string | number }) {
       const rawVal = String(Budget.field_4 || '').trim();
       const val = parseFloat(rawVal) || 0;
       rowSum += val;
@@ -519,13 +564,14 @@ bodyrow  += "</tr>";
 bodyrow  += "<tr>";
 bodyrow  += "<td class='table-success'> Proficiency Lvl 2 </td>";
 bodyrow  += "<td colspan=2> <strong>Actual + Support Training Goal</strong> </td>";
-$.each(CleanedSkillsData, function(index, skills3) {
-  const matchingGoals = BgtAct.filter((goal: { field_3: string;}) =>
-    String(goal.field_3 || '').replace(/^0+/, '').trim().toLowerCase() === skills3.CleanTitle
-  );
+$.each(CleanedSkillsData, function(index: number, skills3: ICleanedSkillData) {
+const matchingGoals = BgtAct.filter((goal: IBudgetActualItem) =>
+  String(goal.field_3 ?? '').replace(/^0+/, '').trim().toLowerCase() ===
+  String(skills3.CleanTitle ?? '').trim().toLowerCase()
+);
 
   if (matchingGoals.length > 0) {
-    $.each(matchingGoals, function(_, Goal) {
+    $.each(matchingGoals, function(_: number, Goal: { field_5?: string | number }) {
       bodyrow += "<td style='text-align: center;'>" + Goal.field_5 + "</td>";
     });
   } else {
@@ -549,7 +595,7 @@ bodyrow  += "</tr>";
 bodyrow  += "<tr>";
 bodyrow  += "<td class='table-warning'> Certification Expired </td>";
 bodyrow  += "<td colspan=2> <strong>Total</strong> </td>";
-$.each(CleanedSkillsData, function(index, aSkill) {
+$.each(CleanedSkillsData, function(index: number, aSkill: ICleanedSkillData) {
     const key = aSkill.CleanTitle?.trim().toLowerCase();
     const count = countsBySkillTitle[key] || 0;
     bodyrow += `<td style='text-align:center'>${count}</td>`;
@@ -558,17 +604,20 @@ bodyrow  += "</tr>";
 
 bodyrow  += "<tr>";
 bodyrow  += "<td></td>";
-bodyrow  += "<td colspan=2> <strong>Varience</strong> </td>";
-$.each(CleanedSkillsData, function(index, aSkill) {
-  const matchingGoals = BgtAct.filter((goal: { field_3: string; }) =>
-    String(goal.field_3 || '').replace(/^0+/, '').trim().toLowerCase() === aSkill.CleanTitle
+bodyrow  += "<td colspan=2> <strong>Variance</strong> </td>";
+$.each(CleanedSkillsData, function(index: number, aSkill: ICleanedSkillData) {
+  const matchingGoals = BgtAct.filter(// ...existing code...
+(goal: IBudgetActualItem) =>
+  String(goal.field_3 ?? '').replace(/^0+/, '').trim().toLowerCase() === aSkill.CleanTitle
+// ...existing code...
   );
 
   if (matchingGoals.length > 0) {
-    $.each(matchingGoals, function(_, Goal) {
+    $.each(matchingGoals, function(_: number, Goal: { field_5?: string | number }) {
       const key = aSkill.CleanTitle;
       const count = countsBySkillTitle[key] || 0;
-      const Varance = Math.abs(count - Goal.field_5);
+      const goalValue = Number(Goal.field_5 ?? 0);
+      const Varance = Math.abs(count - goalValue);
 
       bodyrow += "<td style='text-align:center'>" + (Varance > 0 ? "+" + Varance : Varance) + "</td>";
     });
@@ -631,12 +680,12 @@ function attachPdfLinks(): void {
 // Get Skills For Table Header
 $.get(
   "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillList')/items?$filter=startswith(Title,'061')&$orderby=Title asc",
-  function (data) {
+  function (data: { value?: ISkillListItem[] }) {
     const SkillsData = (data && data.value) ? data.value : [];
 
     $.get(
       "https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_SkillDocURL')/items?$orderby=Title asc",
-      function (data30) {
+      function (data30: { value?: IDocLinkItem[] }) {
         const DocLinks = (data30 && data30.value) ? data30.value : [];
         console.log("DocLinks for Header:", DocLinks);
 
@@ -646,9 +695,9 @@ $.get(
         headercol += "<th>Job Title</th>";
         headercol += "<th>Seniority Date</th>";
 
-        $.each(SkillsData, function (index, skill) {
+        $.each(SkillsData, function (index: number, skill: ISkillListItem) {
           const skillTitle = (skill?.Title || "").trim();
-          if (skillTitle.startsWith("061")) {
+          if (skillTitle.indexOf("061") === 0) {
             // Find matching doc link without using Array.prototype.find
             let matchingLink: Record<string, unknown> | null = null;
             const targetTitle = skillTitle.toLowerCase();
@@ -772,10 +821,10 @@ $.get(
 
    bindEmployeeModalHandler();
 
- $.get("https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$OrderBy=ID asc", (data) => {
+ $.get("https://parrco.sharepoint.com/_api/web/lists/getbytitle('CertRoster_LocationList')/items?$OrderBy=ID asc", (data: ISharePointListResponse<ILocationListItem>) => {
   const defaultLocation = this.properties.test2 || '02';
   let options = "";
-  $.each(data.value, function(index, item) {
+  $.each(data.value, function(index: number, item: { Title?: string; field_1?: string }) {
     const selectedAttr = (item.Title === defaultLocation) ? 'selected' : '';
     options += `<option value="${item.Title}" ${selectedAttr}>${item.field_1 || item.Title}</option>`;
   });
